@@ -14,10 +14,15 @@
 
 	const genreOptions = $derived([
 		{ value: '', label: 'All genres' },
-		...data.genres.map((/** @type {{ mal_id: number, name: string }} */ genre) => ({
-			value: String(genre.mal_id),
-			label: genre.name
-		}))
+		
+		...data.genres.map(
+			(/** @type {{ externalIds: { malId: number }, name: string }} */ genre) => ({
+				value: String(genre.externalIds.malId),
+				label: genre.name
+			})
+		)
+
+		
 	]);
 
 	const typeOptions = $derived([{ value: '', label: 'Any type' }, ...data.typeOptions]);
