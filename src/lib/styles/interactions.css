@@ -1,0 +1,64 @@
+/*
+ * Global hover and focus behaviour.
+ *
+ * Most rules are wrapped in :where(), which gives them zero specificity, so any
+ * component that sets its own colors keeps them. This file is imported BEFORE
+ * layout.css, so layout.css wins any tie.
+ */
+
+/* Smooth color changes on everything clickable. */
+:where(a, button, summary, [role='button']) {
+	transition:
+		color 120ms ease,
+		border-color 120ms ease,
+		background-color 120ms ease,
+		filter 120ms ease;
+}
+
+/* Links and outline buttons: the color shifts to the accent on hover. */
+:where(
+	a:not(.primary-button, .primary, .register-link),
+	button:not(:disabled, .primary-button, .primary)
+):hover {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+
+/* Filled accent buttons keep their white text and get slightly brighter instead. */
+:where(
+		.primary-button,
+		.primary,
+		.register-link,
+		.filters > button,
+		.picker > button,
+		.auth-card > button
+	):hover:not(:disabled) {
+	filter: brightness(1.12);
+}
+
+/* Card and row titles change color when their link is hovered. */
+a :is(h2, h3) {
+	transition: color 120ms ease;
+}
+
+a:hover :is(h2, h3) {
+	color: var(--accent);
+}
+
+/* No zoom on hover. The per-component zoom rules are blunt-overridden here and
+   get deleted from each component as those files are touched. */
+img {
+	transform: none !important;
+}
+
+/* A visible keyboard focus ring. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	* {
+		transition: none !important;
+	}
+}
