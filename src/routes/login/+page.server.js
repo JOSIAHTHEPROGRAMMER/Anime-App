@@ -32,6 +32,14 @@ export const actions = {
                 return fail(401, { email, error: 'Incorrect email or password.' });
             }
 
+            if (err instanceof ApiError && err.status === 429) {
+                return fail(429, {
+                    email,
+                    error: 'Too many attempts. Please wait a few minutes and try again.'
+                });
+            }
+
+
             return fail(502, { email, error: 'Unable to sign in right now. Please try again.' });
         }
 

@@ -4,27 +4,34 @@
 	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
 
-	let language = $state('');
-
 	const characters = $derived(/** @type {any[]} */ (data.characters));
+
+	const roleOptions = [
+		{ value: 'all', label: 'All roles' },
+		{ value: 'main', label: 'Main' },
+		{ value: 'supporting', label: 'Supporting' }
+	];
+
+	const sortOptions = [
+		{ value: 'default', label: 'Default order' },
+		{ value: 'title', label: 'A to Z' },
+		{ value: 'favorites', label: 'Most favorited' }
+	];
 
 	const languageOptions = $derived([
 		{ value: '', label: 'All languages' },
-		...[
-			...new Set(
-				characters.flatMap((c) =>
-					c.voiceActors.map((/** @type {any} */ v) => v.language).filter(Boolean)
-				)
-			)
-		]
-			.sort()
-			.map((lang) => ({ value: lang, label: lang }))
+		...data.languages.map((/** @type {string} */ lang) => ({ value: lang, label: lang }))
 	]);
 
+	const narrowed = $derived(
+		data.role !== 'all' || data.sort !== 'default' || Boolean(data.language) || Boolean(data.q)
+	);
+
+	/** With a language picked, each row shows only the voices in that language. */
 	/** @param {any} character */
 	function visibleActors(character) {
-		return language
-			? character.voiceActors.filter((/** @type {any} */ v) => v.language === language)
+		return data.language
+			? character.voiceActors.filter((/** @type {any} */ v) => v.language === data.language)
 			: character.voiceActors;
 	}
 
@@ -47,57 +54,93 @@
 	<a class="back-link" href={`/anime/${data.malId}`}>← Back to {data.title}</a>
 	<h1>Characters &amp; voice actors</h1>
 
-	{#if characters.length === 0}
+	{#if data.total === 0}
 		<p class="status-message">No characters are listed for this anime yet.</p>
 	{:else}
-		<div class="toolbar">
-			<span>{characters.length} characters</span>
-			<label class="language">
-				<span>Voice language</span>
-				<Dropdown label="Voice language" options={languageOptions} bind:value={language} />
-			</label>
-		</div>
+		<form class="filters" method="get" action={`/anime/${data.malId}/characters`}>
+			<div class="row">
+				<input
+					type="search"
+					name="q"
+					value={data.q}
+					maxlength="100"
+					placeholder="Search by character or voice actor"
+					aria-label="Search characters and voice actors"
+				/>
+				<button type="submit">Apply</button>
+				{#if narrowed}
+					<a class="clear" href={`/anime/${data.malId}/characters`}>Clear all</a>
+				{/if}
+			</div>
 
-		<ul class="rows">
-			{#each characters as character (character.externalIds.malId)}
-				<li class="row">
-					<a class="character" href={`/characters/${character.externalIds.malId}`}>
-						{#if photo(character)}
-							<img src={photo(character)} alt="" loading="lazy" />
-						{:else}
-							<span class="thumb-placeholder" aria-hidden="true">{initial(character.name)}</span>
-						{/if}
-						<div>
-							<h2>{character.name}</h2>
-							{#if character.role}<p>{character.role}</p>{/if}
-							{#if character.favorites}
-								<p>♥ {character.favorites.toLocaleString('en-US')}</p>
+			<div class="row dropdowns">
+				<Dropdown name="role" label="Role" options={roleOptions} value={data.role} />
+				<Dropdown name="sort" label="Sort by" options={sortOptions} value={data.sort} />
+				{#if data.languages.length > 0}
+					<Dropdown
+						name="language"
+						label="Voice language"
+						options={languageOptions}
+						value={data.language}
+					/>
+				{/if}
+			</div>
+		</form>
+
+		<p class="count">
+			{#if narrowed}
+				{characters.length.toLocaleString('en-US')} of {data.total.toLocaleString('en-US')} characters
+			{:else}
+				{data.total.toLocaleString('en-US')} characters
+			{/if}
+		</p>
+
+		{#if characters.length === 0}
+			<p class="status-message">
+				{data.q ? `No characters match “${data.q}”.` : 'No characters match these filters.'}
+			</p>
+		{:else}
+			<ul class="rows">
+				{#each characters as character (character.externalIds.malId)}
+					<li class="row-item">
+						<a class="character" href={`/characters/${character.externalIds.malId}`}>
+							{#if photo(character)}
+								<img src={photo(character)} alt="" loading="lazy" />
+							{:else}
+								<span class="thumb-placeholder" aria-hidden="true">{initial(character.name)}</span>
 							{/if}
-						</div>
-					</a>
+							<div>
+								<h2>{character.name}</h2>
+								{#if character.role}<p>{character.role}</p>{/if}
+								{#if character.favorites}
+									<p>♥ {character.favorites.toLocaleString('en-US')}</p>
+								{/if}
+							</div>
+						</a>
 
-					<ul class="actors">
-						{#each visibleActors(character) as actor}
-							<li>
-								<a href={`/people/${actor.person.externalIds.malId}`}>
-									<div>
-										<h3>{actor.person.name}</h3>
-										{#if actor.language}<p>{actor.language}</p>{/if}
-									</div>
-									{#if photo(actor.person)}
-										<img src={photo(actor.person)} alt="" loading="lazy" />
-									{:else}
-										<span class="thumb-placeholder" aria-hidden="true">
-											{initial(actor.person.name)}
-										</span>
-									{/if}
-								</a>
-							</li>
-						{/each}
-					</ul>
-				</li>
-			{/each}
-		</ul>
+						<ul class="actors">
+							{#each visibleActors(character) as actor}
+								<li>
+									<a href={`/people/${actor.person.externalIds.malId}`}>
+										<div>
+											<h3>{actor.person.name}</h3>
+											{#if actor.language}<p>{actor.language}</p>{/if}
+										</div>
+										{#if photo(actor.person)}
+											<img src={photo(actor.person)} alt="" loading="lazy" />
+										{:else}
+											<span class="thumb-placeholder" aria-hidden="true">
+												{initial(actor.person.name)}
+											</span>
+										{/if}
+									</a>
+								</li>
+							{/each}
+						</ul>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	{/if}
 </div>
 
@@ -120,22 +163,56 @@
 		letter-spacing: -0.04em;
 	}
 
-	.toolbar {
+	.filters {
+		display: grid;
+		gap: 12px;
+		margin-bottom: 16px;
+	}
+
+	.row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		margin-bottom: 16px;
-		color: var(--muted);
-		font-size: 0.9rem;
+		gap: 12px;
 	}
 
-	.language {
-		--dropdown-min-width: 200px;
-		display: flex;
-		align-items: center;
-		gap: 10px;
+	.dropdowns {
+		--dropdown-min-width: 170px;
+	}
+
+	.filters input[type='search'] {
+		flex: 1 1 260px;
+		min-height: 44px;
+		padding: 0 14px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface);
+		color: inherit;
+		font: inherit;
+	}
+
+	.filters button {
+		min-height: 44px;
+		padding: 0 22px;
+		border: 0;
+		border-radius: 10px;
+		background: var(--accent);
+		color: white;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.clear {
+		color: var(--muted);
+		font-size: 0.9rem;
+		text-decoration: none;
+	}
+
+	.count {
+		margin: 0 0 16px;
+		color: var(--muted);
+		font-size: 0.9rem;
 	}
 
 	.rows,
@@ -150,7 +227,7 @@
 		gap: 12px;
 	}
 
-	.row {
+	.row-item {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: 20px;
@@ -182,7 +259,7 @@
 		text-align: right;
 	}
 
-	.row img,
+	.row-item img,
 	.thumb-placeholder {
 		display: grid;
 		width: 56px;
@@ -203,7 +280,7 @@
 		font-weight: 650;
 	}
 
-	.row p {
+	.row-item p {
 		margin: 3px 0 0;
 		color: var(--muted);
 		font-size: 0.8rem;
@@ -218,7 +295,7 @@
 			width: min(100% - 32px, 1000px);
 		}
 
-		.row {
+		.row-item {
 			grid-template-columns: 1fr;
 		}
 

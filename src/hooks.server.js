@@ -3,7 +3,7 @@ import { AuthApi } from '#lib/services/auth.js';
 import { AUTH_COOKIE, clearSessionCookie } from '#lib/server/session.js';
 
 /** @type {import('@sveltejs/kit/hooks').Handle} */
-export async function handle({ event, resolve }) {
+export const handle = async ({ event, resolve }) => {
     event.locals.user = null;
     event.locals.token = null;
 

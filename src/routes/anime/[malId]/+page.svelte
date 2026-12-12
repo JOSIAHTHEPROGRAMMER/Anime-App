@@ -79,12 +79,12 @@
 					<dd>{formatNumber(anime.members)}</dd>
 				</div>
 
-			<WatchlistControls
-				entry={data.watchEntry}
-				failed={data.watchFailed}
-				signedIn={Boolean(data.user)}
-				loginHref={`/login?redirectTo=${encodeURIComponent(`/anime/${malId}`)}`}
-			/>
+				<WatchlistControls
+					entry={data.watchEntry}
+					failed={data.watchFailed}
+					signedIn={Boolean(data.user)}
+					loginHref={`/login?redirectTo=${encodeURIComponent(`/anime/${malId}`)}`}
+				/>
 			</dl>
 
 			{#if anime.genres.length > 0}
@@ -132,7 +132,7 @@
 				<h3 class="group-title">Themes</h3>
 				<ul class="chips muted" aria-label="Themes and demographics">
 					{#each [...anime.themes, ...anime.demographics] as tag (tag.externalIds.malId)}
-						<li><span>{tag.name}</span></li>
+						<li><a href={`/browse?genre=${tag.externalIds.malId}`}>{tag.name}</a></li>
 					{/each}
 				</ul>
 			{/if}
@@ -154,71 +154,91 @@
 	</div>
 
 	<section class="extra-section">
-		<div class="section-title">
-			<h2>Characters &amp; voice actors</h2>
-			{#if data.characters.total > data.characters.items.length}
-				<a href={`/anime/${malId}/characters`}>View all {data.characters.total}</a>
-			{/if}
-		</div>
-		{#if data.characters.failed}
-			<p class="status-message">Characters couldn't be loaded right now.</p>
-		{:else if data.characters.items.length === 0}
-			<p class="status-message">No characters are listed for this anime yet.</p>
-		{:else}
-			<div class="card-grid">
-				{#each data.characters.items as character (character.externalIds.malId)}
-					<CharacterCard {character} moreHref={`/anime/${malId}/characters`} />
-				{/each}
+		{#await data.characters}
+			<div class="section-title"><h2>Characters &amp; voice actors</h2></div>
+			<p class="status-message" aria-live="polite">Loading characters…</p>
+		{:then characters}
+			<div class="section-title">
+				<h2>Characters &amp; voice actors</h2>
+				{#if characters.total > characters.items.length}
+					<a href={`/anime/${malId}/characters`}>View all {characters.total}</a>
+				{/if}
 			</div>
-		{/if}
+			{#if characters.failed}
+				<p class="status-message">Characters couldn't be loaded right now.</p>
+			{:else if characters.items.length === 0}
+				<p class="status-message">No characters are listed for this anime yet.</p>
+			{:else}
+				<div class="card-grid">
+					{#each characters.items as character (character.externalIds.malId)}
+						<CharacterCard {character} moreHref={`/anime/${malId}/characters`} />
+					{/each}
+				</div>
+			{/if}
+		{/await}
 	</section>
 
 	<section class="extra-section">
-		<div class="section-title">
-			<h2>Staff</h2>
-			{#if data.staff.total > data.staff.items.length}
-				<a href={`/anime/${malId}/staff`}>View all {data.staff.total}</a>
-			{/if}
-		</div>
-		{#if data.staff.failed}
-			<p class="status-message">Staff couldn't be loaded right now.</p>
-		{:else if data.staff.items.length === 0}
-			<p class="status-message">No staff are listed for this anime yet.</p>
-		{:else}
-			<div class="card-grid">
-				{#each data.staff.items as entry (entry.person.externalIds.malId)}
-					<PersonCard person={entry.person} subtitle={entry.positions.join(', ')} />
-				{/each}
+		{#await data.staff}
+			<div class="section-title"><h2>Staff</h2></div>
+			<p class="status-message" aria-live="polite">Loading staff…</p>
+		{:then staff}
+			<div class="section-title">
+				<h2>Staff</h2>
+				{#if staff.total > staff.items.length}
+					<a href={`/anime/${malId}/staff`}>View all {staff.total}</a>
+				{/if}
 			</div>
-		{/if}
+			{#if staff.failed}
+				<p class="status-message">Staff couldn't be loaded right now.</p>
+			{:else if staff.items.length === 0}
+				<p class="status-message">No staff are listed for this anime yet.</p>
+			{:else}
+				<div class="card-grid">
+					{#each staff.items as entry (entry.person.externalIds.malId)}
+						<PersonCard person={entry.person} subtitle={entry.positions.join(', ')} />
+					{/each}
+				</div>
+			{/if}
+		{/await}
 	</section>
 
-		<RelatedSection related={data.relations} />
+	{#await data.relations}
+		<section class="extra-section">
+			<div class="section-title"><h2>Related</h2></div>
+			<p class="status-message" aria-live="polite">Loading related titles…</p>
+		</section>
+	{:then relations}
+		<RelatedSection related={relations} />
+	{/await}
 
 	<section class="extra-section">
-		<div class="section-title">
-			<h2>Recommendations</h2>
-			{#if data.recommendations.total > data.recommendations.items.length}
-				<a href={`/anime/${malId}/recommendations`}>View all {data.recommendations.total}</a>
-			{/if}
-		</div>
-		{#if data.recommendations.failed}
-			<p class="status-message">Recommendations couldn't be loaded right now.</p>
-		{:else if data.recommendations.items.length === 0}
-			<p class="status-message">No recommendations for this anime yet.</p>
-		{:else}
-			<div class="card-grid">
-				{#each data.recommendations.items as recommendation (recommendation.entry.id)}
-					<AnimeCard anime={recommendation.entry} />
-				{/each}
+		{#await data.recommendations}
+			<div class="section-title"><h2>Recommendations</h2></div>
+			<p class="status-message" aria-live="polite">Loading recommendations…</p>
+		{:then recommendations}
+			<div class="section-title">
+				<h2>Recommendations</h2>
+				{#if recommendations.total > recommendations.items.length}
+					<a href={`/anime/${malId}/recommendations`}>View all {recommendations.total}</a>
+				{/if}
 			</div>
-		{/if}
+			{#if recommendations.failed}
+				<p class="status-message">Recommendations couldn't be loaded right now.</p>
+			{:else if recommendations.items.length === 0}
+				<p class="status-message">No recommendations for this anime yet.</p>
+			{:else}
+				<div class="card-grid">
+					{#each recommendations.items as recommendation (recommendation.entry.id)}
+						<AnimeCard anime={recommendation.entry} />
+					{/each}
+				</div>
+			{/if}
+		{/await}
 	</section>
 
-		<ReviewsSection reviews={data.reviews} {malId} signedIn={Boolean(data.user)} />
-
-
-	</div>
+	<ReviewsSection reviews={data.reviews} {malId} signedIn={Boolean(data.user)} />
+</div>
 
 <style>
 	.page-container {
@@ -329,8 +349,7 @@
 		list-style: none;
 	}
 
-	.chips a,
-	.chips span {
+	.chips a{
 		display: inline-block;
 		padding: 6px 12px;
 		border: 1px solid var(--border);
@@ -345,7 +364,7 @@
 		color: var(--accent);
 	}
 
-	.chips.muted span {
+	.chips.muted a {
 		color: var(--muted);
 	}
 

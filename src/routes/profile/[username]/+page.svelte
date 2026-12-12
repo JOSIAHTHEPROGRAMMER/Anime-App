@@ -107,7 +107,9 @@
 				<a href={`/profile/${encodeURIComponent(profile.username)}/connections?tab=following`}>
 					<strong>{plural(profile.followingCount)}</strong> following
 				</a>
-				<span><strong>{plural(profile.reviewCount)}</strong> reviews</span>
+								<a href={`/profile/${encodeURIComponent(profile.username)}/reviews`}>
+					<strong>{plural(profile.reviewCount)}</strong> reviews
+				</a>
 			</p>
 
 			{#if profile.bio}

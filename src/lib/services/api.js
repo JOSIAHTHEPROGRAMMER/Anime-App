@@ -1,6 +1,15 @@
-const API_BASE = (
-    import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api'
-).replace(/\/+$/, '');
+const DEFAULT_DEV_BASE = 'http://localhost:3000/api';
+
+const configuredBase = import.meta.env.VITE_API_BASE_URL;
+
+// A production build has to be told where the backend is. Quietly falling back
+// to localhost there makes every request fail in a way that looks like a
+// network problem, so it is reported plainly in the logs instead.
+const missingProductionBase = import.meta.env.PROD && !configuredBase;
+
+const API_BASE = (configuredBase || DEFAULT_DEV_BASE).replace(/\/+$/, '');
+
+let reportedMissingBase = false;
 
 export class ApiError extends Error {
     /**
@@ -56,6 +65,19 @@ export function buildQuery(params = {}) {
  * @returns {Promise<any>}
  */
 export async function apiRequest(path, options = {}) {
+    if (missingProductionBase) {
+        if (!reportedMissingBase) {
+            reportedMissingBase = true;
+            console.error(
+                '[api] VITE_API_BASE_URL was not set when this app was built, so it has no ' +
+                'backend address. Set it in the host environment settings (it must end in ' +
+                '/api) and rebuild: the value is baked in at build time.'
+            );
+        }
+
+        throw new ApiError('Unable to reach the server.', 0);
+    }
+
     const {
         query,
         json,
@@ -95,7 +117,10 @@ export async function apiRequest(path, options = {}) {
             headers,
             body: requestBody
         });
-    } catch {
+    } catch (cause) {
+        // Only the address and path are logged: never the query, a token or a body.
+        console.error(`[api] could not reach ${API_BASE}${path}:`, cause);
+
         throw new ApiError('Unable to reach the server.', 0);
     }
 
@@ -115,6 +140,11 @@ export async function apiRequest(path, options = {}) {
     }
 
     if (!response.ok) {
+        // 4xx answers are normal (not found, bad input), so only server errors are logged.
+        if (response.status >= 500) {
+            console.error(`[api] ${init.method ?? 'GET'} ${path} -> ${response.status}`);
+        }
+
         const message =
             responseBody?.error ??
             responseBody?.message ??

@@ -38,6 +38,23 @@ function staffPriority(entry) {
     return best;
 }
 
+/**
+ * Wraps a provider request as a section that never rejects, so an unawaited
+ * one can't raise an unhandled rejection. A failure is reported as
+ * `failed: true`, separately from a section that is simply empty.
+ *
+ * @template {object} T
+ * @param {Promise<any>} request
+ * @param {(list: any[]) => T} build
+ * @returns {Promise<T & { failed: boolean }>}
+ */
+function section(request, build) {
+    return request.then(
+        (response) => ({ failed: false, ...build(response?.data ?? []) }),
+        () => ({ failed: true, ...build([]) })
+    );
+}
+
 /** @type {import('./$types').PageLoad} */
 export async function load({ fetch, params, data }) {
     // The backend keys detail routes on the MAL id, which is always numeric.
@@ -45,69 +62,61 @@ export async function load({ fetch, params, data }) {
         error(404, 'Anime not found');
     }
 
-    const [animeResult, recsResult, charsResult, staffResult, relationsResult] =
-        await Promise.allSettled([
-            AnimeApi.animeById(params.malId, { fetch }),
-            AnimeApi.recommendations(params.malId, { fetch }),
-            AnimeApi.characters(params.malId, { fetch }),
-            AnimeApi.staff(params.malId, { fetch }),
-            AnimeApi.relations(params.malId, { fetch })
-        ]);
+    // The details are started first, so they take the first upstream slot. The
+    // other sections start right behind them but are not awaited.
+    const animeRequest = AnimeApi.animeById(params.malId, { fetch });
 
-    if (animeResult.status === 'rejected') {
-        const reason = animeResult.reason;
+    const recommendations = section(AnimeApi.recommendations(params.malId, { fetch }), (list) => {
+        const sorted = list
+            .filter((/** @type {{ entry: unknown }} */ r) => r.entry)
+            .sort(
+                (/** @type {{ votes?: number }} */ a, /** @type {{ votes?: number }} */ b) =>
+                    (b.votes ?? 0) - (a.votes ?? 0)
+            );
 
-        if (reason instanceof ApiError && reason.status === 404) {
+        return { total: sorted.length, items: sorted.slice(0, PREVIEW_RECOMMENDATIONS) };
+    });
+
+    const characters = section(AnimeApi.characters(params.malId, { fetch }), (list) => ({
+        total: list.length,
+        items: list.slice(0, PREVIEW_CHARACTERS)
+    }));
+
+    const staff = section(AnimeApi.staff(params.malId, { fetch }), (list) => ({
+        total: list.length,
+        // Array.prototype.sort is stable, so equal priorities keep their original order.
+        items: [...list].sort((a, b) => staffPriority(a) - staffPriority(b)).slice(0, PREVIEW_STAFF)
+    }));
+
+    const relations = section(AnimeApi.relations(params.malId, { fetch }), (list) => ({
+        groups: list
+    }));
+
+    let animeResponse;
+
+    try {
+        animeResponse = await animeRequest;
+    } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
             error(404, 'Anime not found');
         }
 
         error(502, 'Unable to load this anime right now.');
     }
 
-    if (!animeResult.value?.data) {
+    if (!animeResponse?.data) {
         error(502, 'Unable to load this anime right now.');
     }
 
-    const characters = charsResult.status === 'fulfilled' ? (charsResult.value?.data ?? []) : [];
-    const staff = staffResult.status === 'fulfilled' ? (staffResult.value?.data ?? []) : [];
-
-    const recommendations = (
-        recsResult.status === 'fulfilled' ? (recsResult.value?.data ?? []) : []
-    )
-        .filter((/** @type {{ entry: unknown }} */ r) => r.entry)
-        .sort(
-            (/** @type {{ votes?: number }} */ a, /** @type {{ votes?: number }} */ b) =>
-                (b.votes ?? 0) - (a.votes ?? 0)
-        );
-
-
-
-    // Supplementary sections: a failure is reported separately from "nothing to show".
     return {
-        anime: animeResult.value.data,
+        anime: animeResponse.data,
         watchEntry: data.watchEntry,
         watchFailed: data.watchFailed,
         reviews: data.reviews,
-        recommendations: {
-            failed: recsResult.status === 'rejected',
-            total: recommendations.length,
-            items: recommendations.slice(0, PREVIEW_RECOMMENDATIONS)
-        },
-        characters: {
-            failed: charsResult.status === 'rejected',
-            total: characters.length,
-            items: characters.slice(0, PREVIEW_CHARACTERS)
-        },
-        staff: {
-            failed: staffResult.status === 'rejected',
-            total: staff.length,
-            // Array.prototype.sort is stable, so equal priorities keep their original order.
-            items: [...staff].sort((a, b) => staffPriority(a) - staffPriority(b)).slice(0, PREVIEW_STAFF)
-        },
-
-        relations: {
-            failed: relationsResult.status === 'rejected',
-            groups: relationsResult.status === 'fulfilled' ? (relationsResult.value?.data ?? []) : []
-        },
+        // Streamed: each resolves to `{ failed, ... }` and never rejects.
+        recommendations,
+        characters,
+        staff,
+        relations
     };
 }

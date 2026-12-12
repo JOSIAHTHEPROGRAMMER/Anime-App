@@ -17,6 +17,18 @@
 		].filter(([, value]) => value)
 	);
 
+	// Wording for the count line, one phrase per sort.
+	/** @type {Record<string, string>} */
+	const orderPhrases = {
+		score: 'highest rated first',
+		popularity: 'most popular first',
+		start_date: 'newest first'
+	};
+
+	// Controls show when there is something to narrow, or a search is active
+	// (so a search that matches nothing can still be changed or cleared).
+	const showControls = $derived(!data.animeError && (data.anime.length > 0 || Boolean(data.q)));
+
 	/** @param {string | null | undefined} value */
 	function formatDate(value) {
 		if (!value) return '';
@@ -40,11 +52,22 @@
 	}
 
 	/**
+	 * Defaults stay out of the URL, so existing links are unchanged.
+	 *
 	 * @param {number} page
+	 * @param {{ order?: string, q?: string }} [change]
 	 * @returns {string}
 	 */
-	function pageHref(page) {
-		return page > 1 ? `/producers/${id}?page=${page}` : `/producers/${id}`;
+	function pageHref(page, { order = data.order, q = data.q } = {}) {
+		const params = new URLSearchParams();
+
+		if (q) params.set('q', q);
+		if (order !== 'score') params.set('order', order);
+		if (page > 1) params.set('page', String(page));
+
+		const query = params.toString();
+
+		return query ? `/producers/${id}?${query}` : `/producers/${id}`;
 	}
 </script>
 
@@ -101,14 +124,50 @@
 	<section class="extra-section">
 		<h2 class="section-heading">Anime</h2>
 
+		{#if showControls}
+			<form class="search" method="get" action={`/producers/${id}`}>
+				{#if data.order !== 'score'}
+					<input type="hidden" name="order" value={data.order} />
+				{/if}
+				<input
+					type="search"
+					name="q"
+					value={data.q}
+					maxlength="100"
+					placeholder="Search this company's anime"
+					aria-label="Search this company's anime"
+				/>
+				<button type="submit">Search</button>
+				{#if data.q}
+					<a class="clear" href={pageHref(1, { q: '' })}>Clear search</a>
+				{/if}
+			</form>
+
+			<nav class="pills" aria-label="Sort anime">
+				<span class="group-label">Sort</span>
+				{#each data.orderOptions as option (option.value)}
+					<a
+						href={pageHref(1, { order: option.value })}
+						aria-current={data.order === option.value ? 'page' : undefined}
+					>
+						{option.label}
+					</a>
+				{/each}
+			</nav>
+		{/if}
+
 		{#if data.animeError}
 			<p class="status-message" role="alert">{data.animeError}</p>
 		{:else if data.anime.length === 0}
-			<p class="status-message">No anime are listed for this company yet.</p>
+			<p class="status-message">
+				{data.q ? `No anime match “${data.q}”.` : 'No anime are listed for this company yet.'}
+			</p>
 		{:else}
 			{#if data.pagination?.items?.total}
 				<p class="result-count">
-					{data.pagination.items.total.toLocaleString('en-US')} anime, highest rated first
+					{data.pagination.items.total.toLocaleString('en-US')} anime{data.q
+						? ` matching “${data.q}”`
+						: ''}, {orderPhrases[data.order]}
 				</p>
 			{/if}
 
@@ -263,8 +322,78 @@
 		letter-spacing: -0.03em;
 	}
 
+	.search {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		margin-bottom: 16px;
+	}
+
+	.search input[type='search'] {
+		flex: 1 1 260px;
+		max-width: 420px;
+		min-height: 44px;
+		padding: 0 14px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface);
+		color: inherit;
+		font: inherit;
+	}
+
+	.search button {
+		min-height: 44px;
+		padding: 0 22px;
+		border: 0;
+		border-radius: 10px;
+		background: var(--accent);
+		color: white;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.clear {
+		color: var(--muted);
+		font-size: 0.9rem;
+		text-decoration: none;
+	}
+
+	.pills {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 20px;
+	}
+
+	.pills a {
+		padding: 7px 14px;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		color: inherit;
+		font-size: 0.88rem;
+		text-decoration: none;
+	}
+
+	.pills a:hover,
+	.pills a[aria-current='page'] {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.group-label {
+		margin-right: 2px;
+		color: var(--muted);
+		font-size: 0.78rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
 	.result-count {
-		margin: -8px 0 16px;
+		margin: 0 0 16px;
 		color: var(--muted);
 		font-size: 0.88rem;
 	}

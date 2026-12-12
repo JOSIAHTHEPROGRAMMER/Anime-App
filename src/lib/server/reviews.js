@@ -24,6 +24,33 @@ import { ApiError, apiRequest } from '#lib/services/api.js';
  */
 
 /**
+ * One review as shown on its author's profile, where the reviewer is already
+ * known, so the anime is what identifies it.
+ *
+ * @typedef {object} ProfileReview
+ * @property {string} _id
+ * @property {number | null} malId
+ * @property {string} animeTitle Empty for reviews written before titles were stored.
+ * @property {string} imageUrl
+ * @property {number} rating 1 to 10.
+ * @property {string} body Plain text. Render it as text, never as HTML.
+ * @property {number} likes
+ * @property {boolean} likedByMe
+ * @property {string} createdAt
+ * @property {string} updatedAt
+ */
+
+/**
+ * @typedef {object} ProfileReviewList
+ * @property {ProfileReview[]} data Newest first.
+ * @property {number} page
+ * @property {boolean} hasMore
+ */
+
+
+
+
+/**
  * Writes need the session token, which only exists on the server.
  *
  * @param {string} token
@@ -54,6 +81,29 @@ export const ReviewsApi = {
             query: { page }
         });
     },
+
+
+    /**
+     * Public. A token only makes `likedByMe` accurate.
+     *
+     * @param {string} username
+     * @param {{ page?: number, token?: string | null }} [params]
+     * @param {ApiRequestOptions} [options]
+     * @returns {Promise<ProfileReviewList>}
+     */
+    byUser(username, { page = 1, token = null } = {}, options = {}) {
+        return apiRequest(`/reviews/user/${encodeURIComponent(username)}`, {
+            ...options,
+            token,
+            query: { page }
+        });
+    },
+
+
+
+
+
+
 
     /**
      * Creates the review, or replaces the user's existing one for this anime.

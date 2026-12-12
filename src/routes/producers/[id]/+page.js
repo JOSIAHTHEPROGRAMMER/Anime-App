@@ -4,6 +4,14 @@ import { ApiError } from '#lib/services/api.js';
 
 const PAGE_SIZE = 24;
 
+// Only orders checked against the provider. Rank 1 is the most popular, so that
+// one runs ascending.
+const ORDERS = Object.freeze({
+    score: { label: 'Highest rated', direction: 'desc' },
+    popularity: { label: 'Most popular', direction: 'asc' },
+    start_date: { label: 'Newest', direction: 'desc' }
+});
+
 /**
  * True when the anime lists the company as a studio or producer. Licensors
  * also match the provider's filter but aren't in these arrays, so this is a
@@ -29,11 +37,25 @@ export async function load({ fetch, params, url }) {
 
     const id = Number(params.id);
     const page = Math.max(1, Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
+    const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
+
+    // Only values from the allowlist get through; anything else is the default.
+    const requestedOrder = url.searchParams.get('order') ?? '';
+    const order = /** @type {keyof typeof ORDERS} */ (
+        Object.hasOwn(ORDERS, requestedOrder) ? requestedOrder : 'score'
+    );
 
     const [producerResult, animeResult] = await Promise.allSettled([
         AnimeApi.producerById(params.id, { fetch }),
         AnimeApi.search(
-            { producers: params.id, order_by: 'score', sort: 'desc', page, limit: PAGE_SIZE },
+            {
+                producers: params.id,
+                q,
+                order_by: order,
+                sort: ORDERS[order].direction,
+                page,
+                limit: PAGE_SIZE
+            },
             { fetch }
         )
     ]);
@@ -72,5 +94,17 @@ export async function load({ fetch, params, url }) {
         animeError = "This company's anime list couldn't be loaded right now.";
     }
 
-    return { producer, page, anime, pagination, animeError };
+    return {
+        producer,
+        page,
+        q,
+        order,
+        orderOptions: Object.entries(ORDERS).map(([value, entry]) => ({
+            value,
+            label: entry.label
+        })),
+        anime,
+        pagination,
+        animeError
+    };
 }

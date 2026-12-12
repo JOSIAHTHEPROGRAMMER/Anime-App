@@ -68,6 +68,13 @@ export const actions = {
                 return fail(400, { ...values, error: 'Check your details and try again.' });
             }
 
+            if (err instanceof ApiError && err.status === 429) {
+                return fail(429, {
+                    ...values,
+                    error: 'Too many attempts. Please wait a few minutes and try again.'
+                });
+            }
+
             return fail(502, { ...values, error: 'Unable to create your account right now.' });
         }
 

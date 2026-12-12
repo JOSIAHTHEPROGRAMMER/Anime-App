@@ -67,7 +67,10 @@ export async function load({ fetch, url }) {
 
     // A preset is its own list, so the filters are ignored while one is active.
     const q = preset ? '' : (url.searchParams.get('q')?.trim().slice(0, 100) ?? '');
-    const genre = preset ? '' : (url.searchParams.get('genre') ?? '');
+    // Genre and theme ids share one id space. Digits only, so a hand-edited URL
+    // can't send anything unexpected upstream.
+    const genreParam = url.searchParams.get('genre') ?? '';
+    const genre = !preset && /^\d{1,6}$/.test(genreParam) ? genreParam : '';
     const type = preset ? '' : pick(url.searchParams.get('type'), TYPES);
     const status = preset ? '' : pick(url.searchParams.get('status'), STATUSES);
     const minScore = preset ? '' : pick(url.searchParams.get('min_score'), SCORES);
@@ -103,7 +106,8 @@ export async function load({ fetch, url }) {
                     : {}),
                 order_by: order,
                 sort: order ? ORDERS[/** @type {keyof typeof ORDERS} */ (order)].direction : '',
-                page
+                page,
+                limit: 24
             },
             { fetch }
         );

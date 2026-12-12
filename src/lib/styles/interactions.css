@@ -45,12 +45,6 @@ a:hover :is(h2, h3) {
 	color: var(--accent);
 }
 
-/* No zoom on hover. The per-component zoom rules are blunt-overridden here and
-   get deleted from each component as those files are touched. */
-img {
-	transform: none !important;
-}
-
 /* A visible keyboard focus ring. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
 	outline: 2px solid var(--accent);
