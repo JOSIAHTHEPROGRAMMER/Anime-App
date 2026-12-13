@@ -64,23 +64,33 @@ export const SocialApi = {
 
     /**
      * Public. Takes the user's id, which a profile response carries as `_id`.
+     * Pages of 50, oldest follow first.
      *
      * @param {string} userId
+     * @param {number} [page]
      * @param {ApiRequestOptions} [options]
-     * @returns {Promise<{ data: UserSummary[] }>}
+     * @returns {Promise<{ data: UserSummary[], hasMore: boolean }>}
      */
-    followers(userId, options = {}) {
-        return apiRequest(`/social/users/${encodeURIComponent(userId)}/followers`, options);
+    followers(userId, page = 1, options = {}) {
+        return apiRequest(`/social/users/${encodeURIComponent(userId)}/followers`, {
+            ...options,
+            query: { page }
+        });
     },
 
     /**
      * @param {string} userId
+     * @param {number} [page]
      * @param {ApiRequestOptions} [options]
-     * @returns {Promise<{ data: UserSummary[] }>}
+     * @returns {Promise<{ data: UserSummary[], hasMore: boolean }>}
      */
-    following(userId, options = {}) {
-        return apiRequest(`/social/users/${encodeURIComponent(userId)}/following`, options);
+    following(userId, page = 1, options = {}) {
+        return apiRequest(`/social/users/${encodeURIComponent(userId)}/following`, {
+            ...options,
+            query: { page }
+        });
     },
+
 
     /**
      * Username search. A token only makes `isFollowing` accurate.

@@ -24,6 +24,20 @@
 			? `${data.username} doesn’t have any followers yet.`
 			: `${data.username} isn’t following anyone yet.`
 	);
+
+	/**
+	 * Link to a page of the current tab. Page 1 stays out of the URL.
+	 *
+	 * @param {number} page
+	 * @returns {string}
+	 */
+	function pageHref(page) {
+		const params = new URLSearchParams({ tab: data.tab });
+
+		if (page > 1) params.set('page', String(page));
+
+		return `${base}/connections?${params}`;
+	}
 </script>
 
 <svelte:head>
@@ -48,7 +62,14 @@
 	{#if data.failed}
 		<p class="status-message" role="alert">This list couldn’t be loaded right now. Try refreshing.</p>
 	{:else if data.people.length === 0}
-		<p class="status-message">{emptyMessage}</p>
+		<p class="status-message">
+			{data.page > 1 ? 'There’s nobody on this page.' : emptyMessage}
+		</p>
+		{#if data.page > 1}
+			<p class="pager">
+				<a href={pageHref(1)}>Back to the first page</a>
+			</p>
+		{/if}
 	{:else}
 		<ul class="people">
 			{#each data.people as person (person._id)}
@@ -67,8 +88,16 @@
 			{/each}
 		</ul>
 
-		{#if data.capped}
-			<p class="note">Showing the first {data.people.length} people.</p>
+		{#if data.page > 1 || data.hasMore}
+			<nav class="pager" aria-label="Pagination">
+				{#if data.page > 1}
+					<a href={pageHref(data.page - 1)}>Previous</a>
+				{/if}
+				<span>Page {data.page}</span>
+				{#if data.hasMore}
+					<a href={pageHref(data.page + 1)}>Next</a>
+				{/if}
+			</nav>
 		{/if}
 	{/if}
 </div>
@@ -165,10 +194,19 @@
 		white-space: nowrap;
 	}
 
-	.note {
-		margin: 16px 0 0;
+	.pager {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 20px;
+		margin-top: 28px;
 		color: var(--muted);
-		font-size: 0.85rem;
+	}
+
+	.pager a {
+		color: var(--accent);
+		font-weight: 600;
+		text-decoration: none;
 	}
 
 	.status-message {

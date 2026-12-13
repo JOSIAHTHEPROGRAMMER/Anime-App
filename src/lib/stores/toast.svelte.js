@@ -4,9 +4,11 @@
 
 const MAX_VISIBLE = 3;
 const DURATION_MS = 4000;
+const ACTION_DURATION_MS = 8000;
 
 /** @typedef {'success' | 'error' | 'info'} ToastKind */
-/** @typedef {{ id: number, message: string, kind: ToastKind }} Toast */
+/** @typedef {{ label: string, run: () => void }} ToastAction */
+/** @typedef {{ id: number, message: string, kind: ToastKind, action?: ToastAction }} Toast */
 
 /** @type {{ items: Toast[] }} */
 export const toasts = $state({ items: [] });
@@ -31,16 +33,18 @@ export function dismiss(id) {
 }
 
 /**
- * Shows a short message. Pass fixed strings only, never backend text.
+ * Shows a short message. Pass fixed strings only, never backend text. An
+ * optional action adds a button, such as Undo, and gives it more time.
  *
  * @param {string} message
  * @param {ToastKind} [kind]
+ * @param {ToastAction} [action]
  * @returns {number} The toast id.
  */
-export function show(message, kind = 'info') {
+export function show(message, kind = 'info', action) {
     const id = nextId++;
 
-    toasts.items = [...toasts.items, { id, message, kind }];
+    toasts.items = [...toasts.items, { id, message, kind, action }];
 
     // Beyond the cap, the oldest toast makes room.
     while (toasts.items.length > MAX_VISIBLE) {
@@ -49,7 +53,7 @@ export function show(message, kind = 'info') {
 
     timers.set(
         id,
-        setTimeout(() => dismiss(id), DURATION_MS)
+        setTimeout(() => dismiss(id), action ? ACTION_DURATION_MS : DURATION_MS)
     );
 
     return id;
@@ -60,6 +64,6 @@ export const toast = {
     success: (message) => show(message, 'success'),
     /** @param {string} message */
     error: (message) => show(message, 'error'),
-    /** @param {string} message */
-    info: (message) => show(message, 'info')
+    /** @param {string} message @param {ToastAction} [action] */
+    info: (message, action) => show(message, 'info', action)
 };

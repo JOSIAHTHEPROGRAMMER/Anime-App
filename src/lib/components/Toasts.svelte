@@ -9,6 +9,18 @@
 				{item.kind === 'success' ? '✓' : item.kind === 'error' ? '!' : 'i'}
 			</span>
 			<p>{item.message}</p>
+			{#if item.action}
+				<button
+					type="button"
+					class="action"
+					onclick={() => {
+						item.action?.run();
+						dismiss(item.id);
+					}}
+				>
+					{item.action.label}
+				</button>
+			{/if}
 			<button type="button" aria-label="Dismiss message" onclick={() => dismiss(item.id)}>
 				✕
 			</button>
@@ -26,6 +38,15 @@
 		width: min(360px, calc(100% - 40px));
 		gap: 10px;
 		pointer-events: none;
+	}
+
+		.action {
+		padding: 4px 10px;
+		border: 1px solid var(--accent);
+		border-radius: 8px;
+		color: var(--accent);
+		font-size: 0.82rem;
+		font-weight: 700;
 	}
 
 	.toast {

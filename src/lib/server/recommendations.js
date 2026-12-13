@@ -63,5 +63,36 @@ export const RecommendationsApi = {
             ...authed(token, options),
             query: { limit }
         });
+    },
+
+    /**
+     * Hides an anime from the user's personal picks. Repeats are harmless.
+     *
+     * @param {string} token
+     * @param {number | string} malId
+     * @param {ApiRequestOptions} [options]
+     * @returns {Promise<{ message: string }>}
+     */
+    dismiss(token, malId, options = {}) {
+        return apiRequest(`/recommendations/${encodeURIComponent(malId)}`, {
+            ...authed(token, options),
+            method: 'DELETE'
+        });
+    },
+
+    /**
+     * Undoes a dismissal. Restoring something never dismissed does nothing.
+     *
+     * @param {string} token
+     * @param {number | string} malId
+     * @param {ApiRequestOptions} [options]
+     * @returns {Promise<{ message: string }>}
+     */
+    restore(token, malId, options = {}) {
+        return apiRequest(`/recommendations/${encodeURIComponent(malId)}/restore`, {
+            ...authed(token, options),
+            method: 'POST',
+            json: {}
+        });
     }
 };

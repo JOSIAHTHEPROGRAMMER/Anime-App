@@ -1,8 +1,89 @@
 <script>
+	import { applyAction, deserialize, enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import AnimeCard from '#lib/components/AnimeCard.svelte';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
+
+	let pending = $state(false);
+
+	/**
+	 * Undoes a dismissal by posting to the page's restore action, then refreshes
+	 * the list so the anime returns to the picks.
+	 *
+	 * @param {string} malId
+	 */
+	async function restore(malId) {
+		const body = new FormData();
+
+		body.set('malId', malId);
+
+		try {
+			const response = await fetch('/recommendations?/restore', {
+				method: 'POST',
+				body,
+				headers: { 'x-sveltekit-action': 'true' }
+			});
+			const result = deserialize(await response.text());
+
+			if (result.type === 'redirect') {
+				await applyAction(result);
+				return;
+			}
+
+			if (result.type !== 'success') {
+				toast.error('Couldn’t undo that. Please try again.');
+				return;
+			}
+
+			toast.success('Back in your picks');
+			await refreshAll();
+		} catch {
+			toast.error('Couldn’t undo that. Please try again.');
+		}
+	}
+
+	/**
+	 * Ignores a second click while a request is in flight.
+	 *
+	 * @param {{ cancel: () => void }} input
+	 */
+	function handleDismiss({ cancel }) {
+		if (pending) {
+			cancel();
+			return;
+		}
+
+		pending = true;
+
+		return async (/** @type {{ result: any }} */ { result }) => {
+			try {
+				if (result.type === 'redirect') {
+					await applyAction(result);
+					return;
+				}
+
+				if (result.type !== 'success') {
+					toast.error('Couldn’t update that. Please try again.');
+					return;
+				}
+
+				// The action echoes the id back, so Undo targets exactly this one.
+				const malId = String(result.data?.malId ?? '');
+
+				toast.info('Removed from your picks', {
+					label: 'Undo',
+					run: () => restore(malId)
+				});
+
+				await refreshAll();
+			} finally {
+				pending = false;
+			}
+		};
+	}
 </script>
 
 <svelte:head>
@@ -45,6 +126,12 @@
 					<AnimeCard anime={item.anime} />
 					{#if item.reason}
 						<p class="reason">{item.reason}</p>
+					{/if}
+					{#if item.anime.externalIds.malId !== null}
+						<form method="post" action="?/dismiss" use:enhance={handleDismiss}>
+							<input type="hidden" name="malId" value={item.anime.externalIds.malId} />
+							<button type="submit" class="dismiss" disabled={pending}>Not interested</button>
+						</form>
 					{/if}
 				</li>
 			{/each}
@@ -104,6 +191,26 @@
 		font-size: 0.82rem;
 		line-height: 1.5;
 		overflow-wrap: anywhere;
+	}
+
+	.grid form {
+		margin: 10px 0 0;
+	}
+
+	.dismiss {
+		padding: 5px 12px;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		font-size: 0.78rem;
+		cursor: pointer;
+	}
+
+	.dismiss:disabled {
+		cursor: progress;
+		opacity: 0.6;
 	}
 
 	.footer-note {
