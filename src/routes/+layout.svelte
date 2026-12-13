@@ -5,6 +5,10 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import SearchBox from '#lib/components/SearchBox.svelte';
+	import Toasts from '#lib/components/Toasts.svelte';
+	import NavProgress from '#lib/components/NavProgress.svelte';
+
+
 
 	/** @type {{ data: import('./$types').LayoutData, children: import('svelte').Snippet }} */
 	let { data, children } = $props();
@@ -103,6 +107,9 @@
 			menuOpen = false;
 		}
 	}
+
+
+
 </script>
 
 <svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />
@@ -230,7 +237,10 @@
 			<span class="copyright">© {new Date().getFullYear()} WGWAnime</span>
 		</div>
 	</footer>
+
 </div>
+<Toasts />
+<NavProgress />
 
 <style>
 	.skip-link {

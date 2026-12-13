@@ -2,6 +2,7 @@
 	import { applyAction, enhance } from '$app/forms';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	/** @typedef {import('#lib/services/anime.js').Anime} Anime */
 
@@ -16,7 +17,6 @@
 	let { anime, rank } = $props();
 
 	let pending = $state(false);
-	let failed = $state(false);
 
 	const title = $derived(anime.titles.english || anime.titles.default || 'Untitled anime');
 	const image = $derived(anime.images.large ?? anime.images.image ?? '');
@@ -53,7 +53,9 @@
 		}
 
 		pending = true;
-		failed = false;
+
+		// The list changes after the request, so remember which way this click went.
+		const removing = saved;
 
 		return (
 			/** @param {{ result: FormResult }} outcome */
@@ -65,10 +67,11 @@
 					}
 
 					if (result.type === 'failure' || result.type === 'error') {
-						failed = true;
-						setTimeout(() => (failed = false), 2500);
+						toast.error('Couldn’t update your watchlist. Please try again.');
 						return;
 					}
+
+					toast.success(removing ? 'Removed from your watchlist' : 'Added to your watchlist');
 
 					// Re-runs only the layout load, which refreshes every heart on the page.
 					await invalidate('app:watchlist');
@@ -108,13 +111,12 @@
 					type="submit"
 					class="heart"
 					class:saved
-					class:failed
 					disabled={pending}
-					title={failed ? 'Couldn’t update your watchlist' : label}
-					aria-label={failed ? 'Couldn’t update your watchlist' : label}
+					title={label}
+					aria-label={label}
 					aria-pressed={saved}
 				>
-					{failed ? '!' : saved ? '♥' : '♡'}
+					{saved ? '♥' : '♡'}
 				</button>
 			</form>
 		{:else if showLogin}
@@ -221,10 +223,6 @@
 	.heart:hover:not(:disabled),
 	.heart.saved {
 		color: var(--accent);
-	}
-
-	.heart.failed {
-		color: #ff8589;
 	}
 
 	.heart:disabled {

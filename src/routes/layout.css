@@ -73,7 +73,6 @@ a:focus-visible {
 	z-index: 20;
 	background: rgb(9 9 11 / 88%);
 	border-bottom: 1px solid rgb(39 39 42 / 75%);
-	backdrop-filter: blur(18px);
 }
 
 .header-inner {

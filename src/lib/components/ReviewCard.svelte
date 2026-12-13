@@ -2,6 +2,7 @@
 	import { applyAction, enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import ReviewForm from '#lib/components/ReviewForm.svelte';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	/**
 	 * @typedef {import('#lib/server/reviews.js').Review} Review
@@ -58,6 +59,9 @@
 		pending = true;
 		error = '';
 
+		// Only a delete changes what the card is, so only a delete gets a success toast.
+		const deleting = confirmingDelete;
+
 		return async (/** @type {{ result: any }} */ { result }) => {
 			try {
 				if (result.type === 'redirect') {
@@ -72,6 +76,8 @@
 							: 'Something went wrong. Please try again.';
 					return;
 				}
+
+				if (deleting) toast.success('Review deleted');
 
 				confirmingDelete = false;
 				await refreshAll();

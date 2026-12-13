@@ -149,7 +149,7 @@
 		<button
 			type="button"
 			class="trigger"
-			aria-label={label}
+			aria-label={`${label}: ${selected?.label ?? ''}`}
 			aria-haspopup="listbox"
 			aria-expanded={open}
 			bind:this={button}

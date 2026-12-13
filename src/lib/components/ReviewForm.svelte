@@ -1,5 +1,8 @@
 <script>
 	import { enhance } from '$app/forms';
+		import { toast } from '#lib/stores/toast.svelte.js';
+
+
 
 	const MAX_LENGTH = 5000;
 
@@ -43,6 +46,9 @@
 		}
 
 		pending = true;
+		// Read now: after saving, the page data refreshes and this form may be
+		// replaced by the "your review" card.
+		const wasEditing = editing;
 
 		return async (/** @type {{ result: any, update: (options?: { reset?: boolean }) => Promise<void> }} */ { result, update }) => {
 			try {
@@ -51,6 +57,7 @@
 				await update({ reset: false });
 
 				if (result.type === 'success') {
+					toast.success(wasEditing ? 'Review updated' : 'Review posted');
 					onsaved();
 				}
 			} finally {

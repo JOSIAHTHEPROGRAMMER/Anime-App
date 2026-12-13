@@ -7,12 +7,23 @@
 
 	const creditOptions = $derived([{ value: '', label: 'Everyone' }, ...data.creditOptions]);
 
+	const popularityOptions = $derived([
+		{ value: '', label: 'Any popularity' },
+		...data.popularityOptions
+	]);
+
 	const orderOptions = $derived([
 		...(data.q ? [{ value: '', label: 'Best match' }] : []),
 		...data.orderOptions
 	]);
 
-	const hasFilters = $derived(Boolean(data.q || data.credit || data.order));
+	const hasFilters = $derived(
+		Boolean(data.q || data.credit || data.order || data.minFavorites)
+	);
+
+	// A search, credit type or popularity filter is narrowing the list, so
+	// "nothing found" means "nothing matches", not "nothing exists".
+	const narrowed = $derived(Boolean(data.q || data.credit || data.minFavorites));
 
 	/** @param {number | null | undefined} value */
 	function favorites(value) {
@@ -28,6 +39,7 @@
 
 		if (data.q) params.set('q', data.q);
 		if (data.credit) params.set('credit', data.credit);
+		if (data.minFavorites) params.set('min_favorites', data.minFavorites);
 		if (data.order) params.set('order', data.order);
 		if (page > 1) params.set('page', String(page));
 
@@ -61,6 +73,12 @@
 		/>
 
 		<Dropdown name="credit" label="Credit type" options={creditOptions} value={data.credit} />
+		<Dropdown
+			name="min_favorites"
+			label="Popularity"
+			options={popularityOptions}
+			value={data.minFavorites}
+		/>
 		<Dropdown name="order" label="Sort by" options={orderOptions} value={data.order} />
 
 		<button type="submit">Search</button>
@@ -73,7 +91,9 @@
 	{#if data.error}
 		<p class="status-message" role="alert">{data.error}</p>
 	{:else if data.people.length === 0}
-		<p class="status-message">No people found. Try a different search.</p>
+		<p class="status-message">
+			{narrowed ? 'No people match these filters. Try loosening one.' : 'No people found.'}
+		</p>
 	{:else}
 		{#if data.pagination?.items?.total}
 			<p class="result-count">{data.pagination.items.total.toLocaleString('en-US')} people</p>

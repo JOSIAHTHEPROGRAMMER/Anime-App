@@ -9,6 +9,14 @@ const ORDERS = Object.freeze({
     name: { label: 'Name (A–Z)', direction: 'asc' }
 });
 
+// Checked against the provider: the filter narrows results to characters with
+// at least this many favorites.
+const POPULARITY = Object.freeze({
+    1000: '1,000+ favorites',
+    10000: '10,000+ favorites',
+    50000: '50,000+ favorites'
+});
+
 const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
 
 /** @type {import('./$types').PageLoad} */
@@ -23,6 +31,10 @@ export async function load({ fetch, url }) {
     const orderParam = url.searchParams.get('order') ?? '';
     const order = Object.hasOwn(ORDERS, orderParam) ? orderParam : q ? '' : 'favorites';
 
+    // Only values from the allowlist get through.
+    const popularityParam = url.searchParams.get('min_favorites') ?? '';
+    const minFavorites = Object.hasOwn(POPULARITY, popularityParam) ? popularityParam : '';
+
     const page = Math.max(1, Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
 
     let characters = /** @type {import('#lib/services/anime.js').CharacterProfile[]} */ ([]);
@@ -34,6 +46,7 @@ export async function load({ fetch, url }) {
             {
                 q,
                 letter,
+                min_favorites: minFavorites,
                 order_by: order,
                 sort: order ? ORDERS[/** @type {keyof typeof ORDERS} */ (order)].direction : '',
                 page,
@@ -53,10 +66,12 @@ export async function load({ fetch, url }) {
         letter,
         letters: LETTERS,
         order,
+        minFavorites,
         page,
         characters,
         pagination,
         error,
-        orderOptions: Object.entries(ORDERS).map(([value, { label }]) => ({ value, label }))
+        orderOptions: Object.entries(ORDERS).map(([value, { label }]) => ({ value, label })),
+        popularityOptions: Object.entries(POPULARITY).map(([value, label]) => ({ value, label }))
     };
 }

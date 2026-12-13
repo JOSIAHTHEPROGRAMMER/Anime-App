@@ -1,12 +1,24 @@
 <script>
 	import AnimeCard from '#lib/components/AnimeCard.svelte';
 	import Dropdown from '#lib/components/Dropdown.svelte';
+	import SkeletonGrid from '#lib/components/SkeletonGrid.svelte';
+	import { navigating } from '$app/state';
 	import { PRESETS } from '#lib/services/presets.js';
 
 	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
 
 	const presetEntries = Object.entries(PRESETS);
+
+
+
+	// True only while moving from one browse URL to another (a filter, sort,
+	// search or page change). Arriving from another page is covered by the
+	// progress bar, since this page isn't mounted yet.
+	const loading = $derived(
+		navigating?.from?.url.pathname === '/browse' && navigating?.to?.url.pathname === '/browse'
+	);
+
 
 	const heading = $derived(
 		data.preset ? PRESETS[data.preset].label : data.q ? `Results for “${data.q}”` : 'Find anime'
@@ -166,7 +178,10 @@
 		</ul>
 	{/if}
 
-	{#if data.error}
+	{#if loading}
+		<p class="sr-only" role="status">Loading results…</p>
+		<SkeletonGrid count={24} />
+	{:else if data.error}
 		<p class="status-message" role="alert">{data.error}</p>
 	{:else if data.anime.length === 0}
 		<p class="status-message">No anime found. Try a different search or clear a filter.</p>
@@ -210,6 +225,14 @@
 		margin: 0;
 		font-size: 2.2rem;
 		letter-spacing: -0.04em;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 
 	.eyebrow {

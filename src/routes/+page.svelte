@@ -1,14 +1,72 @@
 <script>
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+
 	import AnimeCard from '#lib/components/AnimeCard.svelte';
 	import { AnimeApi } from '#lib/services/anime.js';
+    import SkeletonGrid from '#lib/components/SkeletonGrid.svelte';
+    import { applyAction, enhance } from '$app/forms';
+	import { goto, invalidate } from '$app/navigation';
+	import { page } from '$app/state';
+	import { toast } from '#lib/stores/toast.svelte.js';
+
 
 	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
 
 	let picking = $state(false);
 	let randomError = $state('');
+
+
+	let heartPending = $state(false);
+
+	// Supplied by the root layout's server load, same as the card hearts.
+	const session = $derived(
+		/** @type {{ user?: object | null, savedIds?: number[], savedKnown?: boolean }} */ (page.data)
+	);
+	const heroMalId = $derived(data.hero?.malId ?? null);
+	const heroSaved = $derived(
+		heroMalId !== null && (session.savedIds ?? []).includes(heroMalId)
+	);
+
+	const heroLabel = $derived(heroSaved ? 'Remove from watchlist' : 'Add to watchlist');
+
+	/**
+	 * Ignores a second click while a request is in flight.
+	 *
+	 * @param {{ cancel: () => void }} input
+	 */
+	function handleHeart({ cancel }) {
+		if (heartPending) {
+			cancel();
+			return;
+		}
+
+		heartPending = true;
+
+		// The list changes after the request, so remember which way this click went.
+		const removing = heroSaved;
+
+		return async (/** @type {{ result: any }} */ { result }) => {
+			try {
+				if (result.type === 'redirect') {
+					await applyAction(result);
+					return;
+				}
+
+				if (result.type === 'failure' || result.type === 'error') {
+					toast.error('Couldn’t update your watchlist. Please try again.');
+					return;
+				}
+
+				toast.success(removing ? 'Removed from your watchlist' : 'Added to your watchlist');
+				await invalidate('app:watchlist');
+			} finally {
+				heartPending = false;
+			}
+		};
+	}
+
+
 
 	// Trailer background. Every condition below must hold before a video loads.
 	/** @type {HTMLElement | undefined} */
@@ -212,6 +270,39 @@
 					<button type="button" class="secondary-button" disabled={picking} onclick={surprise}>
 						{picking ? 'Picking…' : 'Surprise me'}
 					</button>
+
+										{#if session.user}
+						{#if session.savedKnown === true}
+							<form
+								class="heart-form"
+								method="post"
+								action={heroSaved ? '/watchlist?/remove' : '/watchlist?/add'}
+								use:enhance={handleHeart}
+							>
+								<input type="hidden" name="malId" value={data.hero.malId} />
+								<button
+									type="submit"
+									class="heart"
+									class:saved={heroSaved}
+									disabled={heartPending}
+									title={heroLabel}
+									aria-label={heroLabel}
+									aria-pressed={heroSaved}
+								>
+									{heroSaved ? '♥' : '♡'}
+								</button>
+							</form>
+						{/if}
+					{:else}
+						<a
+							class="heart"
+							href="/login?redirectTo=%2F"
+							title="Sign in to add to your watchlist"
+							aria-label="Sign in to add to your watchlist"
+						>
+							♡
+						</a>
+					{/if}
 				</div>
 				{#if randomError}
 					<p class="random-error" role="alert">{randomError}</p>
@@ -260,7 +351,8 @@
 			</div>
 
 			{#await data.picks}
-				<p class="status-message">Finding picks for you…</p>
+				<p class="sr-only" role="status">Finding picks for you…</p>
+				<SkeletonGrid count={6} />
 			{:then picks}
 				{#if picks.state === 'ok' && picks.items.length > 0}
 					<ul class="anime-grid picks">
@@ -428,6 +520,37 @@
 	}
 
 	.secondary-button:disabled {
+		cursor: progress;
+		opacity: 0.6;
+	}
+
+		.heart-form {
+		margin: 0;
+	}
+
+	.heart {
+		display: grid;
+		width: 46px;
+		height: 46px;
+		place-items: center;
+		padding: 0;
+		border: 1px solid var(--border);
+		border-radius: 50%;
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		font-size: 1.4rem;
+		line-height: 1;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.heart.saved {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.heart:disabled {
 		cursor: progress;
 		opacity: 0.6;
 	}

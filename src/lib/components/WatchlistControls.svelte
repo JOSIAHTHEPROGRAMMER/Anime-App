@@ -1,5 +1,6 @@
 <script>
 	import { applyAction, enhance } from '$app/forms';
+	import { toast } from '#lib/stores/toast.svelte.js';
 
 	/**
 	 * The shape of a form action result, as far as this component reads it.
@@ -13,7 +14,6 @@
 	let { entry, failed = false, signedIn, loginHref } = $props();
 
 	let pending = $state(false);
-	let error = $state('');
 
 	const saved = $derived(Boolean(entry));
 	const label = $derived(saved ? 'Remove from watchlist' : 'Add to watchlist');
@@ -30,7 +30,9 @@
 		}
 
 		pending = true;
-		error = '';
+
+		// The entry changes after the request, so remember which way this click went.
+		const removing = saved;
 
 		return (
 			/** @param {{ result: FormResult, update: (options?: { reset?: boolean }) => Promise<void> }} outcome */
@@ -44,9 +46,14 @@
 					if (result.type === 'failure' || result.type === 'error') {
 						const message = result.type === 'failure' ? result.data?.error : undefined;
 
-						error = typeof message === 'string' ? message : 'Something went wrong. Please try again.';
+						// The action returns fixed, public messages (never backend text).
+						toast.error(
+							typeof message === 'string' ? message : 'Something went wrong. Please try again.'
+						);
 						return;
 					}
+
+					toast.success(removing ? 'Removed from your watchlist' : 'Added to your watchlist');
 
 					await update({ reset: false });
 				} finally {
@@ -78,10 +85,6 @@
 				{saved ? '♥' : '♡'}
 			</button>
 		</form>
-	{/if}
-
-	{#if error}
-		<p class="error" role="alert">{error}</p>
 	{/if}
 </div>
 
@@ -127,11 +130,5 @@
 	.heart.disabled {
 		cursor: not-allowed;
 		opacity: 0.5;
-	}
-
-	.error {
-		margin: 0;
-		color: #ff8589;
-		font-size: 0.85rem;
 	}
 </style>

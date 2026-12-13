@@ -1,6 +1,9 @@
 <script>
 	import { applyAction, enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
+	import { toast } from '#lib/stores/toast.svelte.js';
+
+
 
 	const STATUS_LABELS = [
 		{ value: 'watching', label: 'Watching' },
@@ -59,6 +62,11 @@
 		}
 
 		pending = true;
+		// Read now: after the refresh, isFollowing has already flipped.
+		const unfollowing = profile.isFollowing;
+		const name = profile.username;
+
+
 
 		return async (/** @type {{ result: any }} */ { result }) => {
 			try {
@@ -68,10 +76,19 @@
 				}
 
 				if (result.type === 'success') {
+					toast.success(unfollowing ? `Unfollowed ${name}` : `Following ${name}`);
 					await refreshAll();
 				} else {
+					// The failure message also shows inline under the button.
+					toast.error(
+						typeof result.data?.error === 'string'
+							? result.data.error
+							: 'Couldn’t update that. Please try again.'
+					);
 					await applyAction(result);
 				}
+
+
 			} finally {
 				pending = false;
 			}
@@ -136,9 +153,7 @@
 				{/if}
 			</div>
 
-			{#if form?.error}
-				<p class="error" role="alert">{form.error}</p>
-			{/if}
+			
 		</div>
 	</header>
 
@@ -306,11 +321,7 @@
 		opacity: 0.6;
 	}
 
-	.error {
-		margin: 12px 0 0;
-		color: #ff8589;
-		font-size: 0.88rem;
-	}
+
 
 	.section {
 		margin-top: 56px;

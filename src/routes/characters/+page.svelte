@@ -9,7 +9,18 @@
 		...data.orderOptions
 	]);
 
-	const hasFilters = $derived(Boolean(data.q || data.letter || data.order));
+	const popularityOptions = $derived([
+		{ value: '', label: 'Any popularity' },
+		...data.popularityOptions
+	]);
+
+	const hasFilters = $derived(
+		Boolean(data.q || data.letter || data.order || data.minFavorites)
+	);
+
+	// A search, letter or popularity filter is narrowing the list, so "nothing
+	// found" means "nothing matches", not "nothing exists".
+	const narrowed = $derived(Boolean(data.q || data.letter || data.minFavorites));
 
 	/** @param {number | null | undefined} value */
 	function favorites(value) {
@@ -23,7 +34,7 @@
 
 	/**
 	 * Builds a directory URL. The letter and the text query are mutually
-	 * exclusive, so picking one drops the other.
+	 * exclusive, so picking one drops the other. The popularity filter is kept.
 	 *
 	 * @param {{ letter?: string, page?: number }} [options]
 	 * @returns {string}
@@ -33,6 +44,7 @@
 
 		if (data.q && !letter) params.set('q', data.q);
 		if (letter) params.set('letter', letter);
+		if (data.minFavorites) params.set('min_favorites', data.minFavorites);
 		if (data.order) params.set('order', data.order);
 		if (page > 1) params.set('page', String(page));
 
@@ -65,6 +77,12 @@
 			aria-label="Search characters"
 		/>
 
+		<Dropdown
+			name="min_favorites"
+			label="Popularity"
+			options={popularityOptions}
+			value={data.minFavorites}
+		/>
 		<Dropdown name="order" label="Sort by" options={orderOptions} value={data.order} />
 
 		<button type="submit">Search</button>
@@ -86,7 +104,11 @@
 	{#if data.error}
 		<p class="status-message" role="alert">{data.error}</p>
 	{:else if data.characters.length === 0}
-		<p class="status-message">No characters found. Try a different search.</p>
+		<p class="status-message">
+			{narrowed
+				? 'No characters match these filters. Try loosening one.'
+				: 'No characters found.'}
+		</p>
 	{:else}
 		{#if data.pagination?.items?.total}
 			<p class="result-count">

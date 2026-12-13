@@ -74,18 +74,18 @@
 					<dt>Popularity</dt>
 					<dd>{anime.popularity ? `#${anime.popularity}` : '—'}</dd>
 				</div>
-				<div>
+			<div>
 					<dt>Members</dt>
 					<dd>{formatNumber(anime.members)}</dd>
 				</div>
-
-				<WatchlistControls
-					entry={data.watchEntry}
-					failed={data.watchFailed}
-					signedIn={Boolean(data.user)}
-					loginHref={`/login?redirectTo=${encodeURIComponent(`/anime/${malId}`)}`}
-				/>
 			</dl>
+
+			<WatchlistControls
+				entry={data.watchEntry}
+				failed={data.watchFailed}
+				signedIn={Boolean(data.user)}
+				loginHref={`/login?redirectTo=${encodeURIComponent(`/anime/${malId}`)}`}
+			/>
 
 			{#if anime.genres.length > 0}
 				<ul class="chips" aria-label="Genres">

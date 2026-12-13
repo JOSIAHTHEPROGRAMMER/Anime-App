@@ -1,5 +1,8 @@
 <script>
 	import { enhance } from '$app/forms';
+	import { toast } from '#lib/stores/toast.svelte.js';
+
+
 
 	/**
 	 * @type {{
@@ -10,6 +13,13 @@
 	let { data, form } = $props();
 
 	const MAX_BIO_LENGTH = 300;
+
+	/** @type {Record<string, string>} */
+	const SAVED_MESSAGES = {
+		avatar: 'Profile picture updated',
+		profile: 'Profile saved',
+		privacy: 'Privacy setting saved'
+	};
 
 	let busy = $state('');
 	let bioValue = $state('');
@@ -31,11 +41,7 @@
 		return form?.section === section && form.error ? form.error : '';
 	}
 
-	/** @param {string} section */
-	function savedFor(section) {
-		return form?.section === section && form.success === true;
-	}
-
+	
 	/**
 	 * One in-flight request at a time per form. The section name drives the
 	 * disabled state of that form's button.
@@ -51,16 +57,25 @@
 
 			busy = section;
 
-			return async (
-				/** @type {{ update: (options?: { reset?: boolean }) => Promise<void> }} */ { update }
+						return async (
+				/** @type {{ result: any, update: (options?: { reset?: boolean }) => Promise<void> }} */ {
+					result,
+					update
+				}
 			) => {
 				try {
 					await update({ reset: false });
 					preview = '';
+
+					if (result.type === 'success') {
+						toast.success(SAVED_MESSAGES[section] ?? 'Saved');
+					}
 				} finally {
 					busy = '';
 				}
 			};
+
+
 		};
 	}
 
@@ -125,8 +140,7 @@
 
 		{#if errorFor('avatar')}
 			<p class="error" role="alert">{errorFor('avatar')}</p>
-		{:else if savedFor('avatar')}
-			<p class="saved" role="status">Profile picture updated.</p>
+		
 		{/if}
 	</section>
 
@@ -161,8 +175,7 @@
 
 		{#if errorFor('profile')}
 			<p class="error" role="alert">{errorFor('profile')}</p>
-		{:else if savedFor('profile')}
-			<p class="saved" role="status">Profile saved.</p>
+		
 		{/if}
 	</section>
 
@@ -188,8 +201,7 @@
 
 		{#if errorFor('privacy')}
 			<p class="error" role="alert">{errorFor('privacy')}</p>
-		{:else if savedFor('privacy')}
-			<p class="saved" role="status">Privacy setting saved.</p>
+	
 		{/if}
 	</section>
 </div>
@@ -378,11 +390,7 @@
 		font-size: 0.88rem;
 	}
 
-	.saved {
-		margin: 14px 0 0;
-		color: #4ade80;
-		font-size: 0.88rem;
-	}
+	
 
 	@media (max-width: 600px) {
 		.page-container {

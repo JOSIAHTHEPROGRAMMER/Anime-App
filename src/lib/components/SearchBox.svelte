@@ -3,7 +3,7 @@
 	import { AnimeApi } from '#lib/services/anime.js';
 
 	const MIN_LENGTH = 3;
-	const DEBOUNCE_MS = 400;
+	const DEBOUNCE_MS = 700;
 	const LIMIT = 5;
 
 	/** @type {{ onnavigate?: () => void }} */
@@ -29,6 +29,17 @@
 
 	// Plain counter, not state: only used to drop out-of-date responses.
 	let requestId = 0;
+
+
+	// Finished results by normalized query, so backspacing or retyping a query
+	// already searched costs no upstream calls. Plain Map, not state: it is never
+	// rendered. Lives until the page reloads, and is capped so it can't grow forever.
+	const MAX_CACHED_QUERIES = 30;
+	/** @type {Map<string, Item[]>} */
+	const resultCache = new Map();
+
+
+
 
 	const trimmed = $derived(query.trim());
 	const longEnough = $derived(trimmed.length >= MIN_LENGTH);
@@ -61,6 +72,20 @@
 
 	/** @param {string} q */
 	async function run(q) {
+		const key = q.toLowerCase();
+		const cached = resultCache.get(key);
+
+		if (cached) {
+			requestId++;
+			items = cached;
+			active = -1;
+			status = 'done';
+			return;
+		}
+
+
+
+
 		const id = ++requestId;
 
 		status = 'loading';
@@ -110,6 +135,19 @@
 				});
 			}
 		}
+
+
+
+		// Only complete results are remembered. If one of the two searches failed,
+		// a retry should be allowed to fill the gap.
+		if (animeResult.status === 'fulfilled' && characterResult.status === 'fulfilled') {
+			if (resultCache.size >= MAX_CACHED_QUERIES) {
+				resultCache.delete(/** @type {string} */ (resultCache.keys().next().value));
+			}
+
+			resultCache.set(key, next);
+		}
+
 
 		items = next;
 		active = -1;
