@@ -130,7 +130,7 @@
 					{#if item.anime.externalIds.malId !== null}
 						<form method="post" action="?/dismiss" use:enhance={handleDismiss}>
 							<input type="hidden" name="malId" value={item.anime.externalIds.malId} />
-							<button type="submit" class="dismiss" disabled={pending}>Not interested</button>
+							<button type="submit" class="dismiss " disabled={pending}>Not interested</button>
 						</form>
 					{/if}
 				</li>
@@ -255,6 +255,30 @@
 		font-weight: 700;
 		text-decoration: none;
 	}
+
+	.dismiss {
+	padding: 5px 12px;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 0.78rem;
+	cursor: pointer;
+	transition:
+		color 0.15s ease,
+		border-color 0.15s ease;
+}
+
+.dismiss:hover:not(:disabled) {
+	color: white;
+	border-color: white;
+}
+
+.dismiss:disabled {
+	cursor: progress;
+	opacity: 0.6;
+}
 
 	@media (max-width: 1000px) {
 		.grid {
