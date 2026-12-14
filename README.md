@@ -113,11 +113,155 @@ VITE_API_BASE_URL=http://localhost:3000/api
 
 ## Deployment
 
-The app is deployed on Vercel at [we-go-watch-anime.vercel.app](https://we-go-watch-anime.vercel.app/), using SvelteKit's `adapter-auto`.
+The frontend is deployed on [Vercel](https://vercel.com) using SvelteKit's `adapter-auto`. Vercel automatically detects the SvelteKit application and configures the deployment.
 
-1. Set `VITE_API_BASE_URL` in the Vercel project settings to your backend's URL, ending in `/api`.
-2. **Rebuild after changing it.** Vite bakes the value in at build time, so a redeploy is needed for a new value to take effect. A production build without it logs a clear error and every request fails.
-3. On the backend, add this site's origin to `CORS_ORIGINS`.
+### 1. Prepare the repository
+
+Make sure the latest changes are committed and pushed to GitHub.
+
+Before deploying, verify that the application passes its checks and builds successfully:
+
+```bash
+npm install
+npm run check
+npm run lint
+npm run build
+```
+
+### 2. Import the project into Vercel
+
+1. Visit the [Vercel Dashboard](https://vercel.com/dashboard).
+2. Select **Add New → Project**.
+3. Connect your GitHub account if necessary.
+4. Find and import the `Anime-App` repository.
+5. Configure the project settings:
+
+| Setting | Value |
+|---|---|
+| Framework Preset | SvelteKit |
+| Root Directory | `./` |
+| Build Command | `npm run build` |
+| Output Directory | Leave default |
+| Install Command | `npm install` |
+
+Vercel should automatically detect the SvelteKit configuration.
+
+### 3. Configure environment variables
+
+Before deploying, open **Project Settings → Environment Variables**.
+
+Add the following variable:
+
+| Variable | Value |
+|---|---|
+| `VITE_API_BASE_URL` | `https://your-backend.vercel.app/api` |
+
+Replace the example URL with the actual URL of your deployed backend.
+
+**Important:**
+
+- The URL must end in `/api`.
+- Do not add quotation marks around the value.
+- Select the appropriate deployment environments (Production, Preview and Development).
+- This variable is exposed to client-side code because it uses the `VITE_` prefix. Only use it for the public API base URL, never for secrets or credentials.
+
+Vite replaces this variable during the build process, so changing it requires a new deployment.
+
+### 4. Deploy the application
+
+Once the project settings and environment variables are configured:
+
+1. Select **Deploy**.
+2. Wait for Vercel to install dependencies and build the application.
+3. Open the generated deployment URL.
+4. Verify that the homepage loads correctly.
+
+You can also deploy through the Vercel CLI:
+
+```bash
+npm install -g vercel
+vercel login
+vercel link
+vercel --prod
+```
+
+For subsequent deployments, pushing changes to the connected GitHub repository automatically triggers a new deployment.
+
+### 5. Connect the backend
+
+The frontend requires a running instance of the [WGWAnime API](https://github.com/JOSIAHTHEPROGRAMMER/Anime-App-server).
+
+Make sure the backend is deployed and accessible before testing authenticated features.
+
+On the backend's Vercel project, configure:
+
+```env
+CORS_ORIGINS=https://we-go-watch-anime.vercel.app
+```
+
+Replace the origin if deploying under a different domain.
+
+The frontend communicates with the backend through server-side API modules. Authentication uses an httpOnly session cookie managed by the SvelteKit server.
+
+### 6. Verify the deployment
+
+After deployment, test the following functionality:
+
+| Feature | What to verify |
+|---|---|
+| Homepage | Anime sections and seasonal content load |
+| Browse | Search and filters return results |
+| Anime details | Details, characters, staff and recommendations load |
+| Authentication | Registration, login and logout work |
+| Watchlist | Entries can be added, updated and removed |
+| Reviews | Reviews can be created and liked |
+| Social | Profiles, follows and activity feed work |
+| AI recommendations | Personalized recommendations load |
+
+If the homepage loads but anime data does not, verify `VITE_API_BASE_URL` and check the backend's deployment logs.
+
+### 7. Troubleshooting
+
+| Problem | Possible cause | What to check |
+|---|---|---|
+| API requests fail | Incorrect API base URL | `VITE_API_BASE_URL` |
+| Changes to API URL have no effect | Old production build | Trigger a redeployment |
+| CORS errors | Frontend origin not allowed | Backend `CORS_ORIGINS` |
+| Authentication fails | Session cookie or backend configuration | Browser network requests and backend logs |
+| Page returns 404 | Incorrect route or deployment configuration | SvelteKit route structure |
+| Build fails | Dependency or Svelte compilation errors | Vercel build logs |
+| Preview works but production fails | Different environment variables | Production environment settings |
+
+**Viewing deployment logs**
+
+1. Open the project in Vercel.
+2. Navigate to **Deployments**.
+3. Select the deployment you want to inspect.
+4. Open **Build Logs** for compilation issues or **Runtime Logs** for server-side errors.
+
+### Deployment architecture
+
+```mermaid
+flowchart TD
+    GH["GitHub Repository"] -->|"Push changes"| V["Vercel"]
+    V --> BUILD["Install dependencies"]
+    BUILD --> S["SvelteKit Application"]
+    USER["Browser"] --> S
+    S -->|"Server-side REST requests"| API["Fastify Backend"]
+    API --> DB[("MongoDB Atlas")]
+    API --> AI["Groq API"]
+    API --> CL["Cloudinary"]
+    API --> PROVIDER["Anime Data Provider"]
+```
+
+### Production considerations
+
+- Keep API credentials and secrets exclusively on the backend.
+- Never expose the JWT or authentication credentials through `VITE_` environment variables.
+- Ensure the backend remains accessible from the deployed frontend.
+- Configure the correct frontend origin in the backend's CORS settings.
+- Redeploy after changing build-time environment variables.
+- Test both production and preview deployments before merging major changes.
 
 ---
 
